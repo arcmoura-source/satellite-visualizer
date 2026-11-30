@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "sat-radar",
     "public": "dist",
     "ignore": [
       "firebase.json",

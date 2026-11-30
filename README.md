@@ -1,13 +1,13 @@
 # SAT RADAR — Real-Time 3D Satellite Tracking & Orbital Telemetry Platform
 
-[![Live Demo](https://img.shields.io/badge/Demo-Live%20on%20Firebase-0284c7?style=for-the-badge&logo=firebase&logoColor=white)](https://satellite-visualizer-2026.web.app)
+[![Live Demo](https://img.shields.io/badge/Demo-Live%20on%20Firebase-0284c7?style=for-the-badge&logo=firebase&logoColor=white)](https://sat-radar.web.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg?style=for-the-badge)](LICENSE)
 [![React 19](https://img.shields.io/badge/React-19.0-61dafb?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Three.js](https://img.shields.io/badge/Three.js-r183-black?style=for-the-badge&logo=three.js)](https://threejs.org/)
 
 An interactive real-time 3D Earth satellite tracker and aerospace mission console powered by SGP4 orbital propagation, Three.js, and an onboard AI telemetry specialist. SAT RADAR simulates true physical orbital scaling across Low Earth Orbit (LEO), Medium Earth Orbit (MEO), Geostationary Orbit (GEO), and Highly Elliptical Orbit (HEO), with real-time NORAD Two-Line Element (TLE) synchronization and an integrated ESA Zero Debris compliance engine.
 
-🔗 **Live Deployment:** [https://satellite-visualizer-2026.web.app](https://satellite-visualizer-2026.web.app)
+🔗 **Live Deployment:** [https://sat-radar.web.app](https://sat-radar.web.app) (also accessible via [https://sat-radar.firebaseapp.com](https://sat-radar.firebaseapp.com))
 
 ---
 
