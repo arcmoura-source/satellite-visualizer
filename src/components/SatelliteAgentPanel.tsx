@@ -6,11 +6,11 @@ import {
   Terminal,
   Send,
   Trash2,
-  Key,
   Copy,
   Check,
   HelpCircle,
-  Loader2
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 
 interface SatelliteAgentPanelProps {
@@ -101,13 +101,6 @@ export const SatelliteAgentPanel: React.FC<SatelliteAgentPanelProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Gemini API Key config
-  const [apiKey, setApiKey] = useState<string>(() => {
-    return localStorage.getItem('gemini_api_key') || '';
-  });
-  const [showKeyModal, setShowKeyModal] = useState(false);
-  const [keyInput, setKeyInput] = useState('');
-
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Reset or initialize greeting when satellite changes
@@ -146,8 +139,7 @@ export const SatelliteAgentPanel: React.FC<SatelliteAgentPanelProps> = ({
         text,
         satellite,
         telemetry,
-        messages,
-        apiKey
+        messages
       );
 
       const agentMessage: ChatMessage = {
@@ -196,13 +188,6 @@ export const SatelliteAgentPanel: React.FC<SatelliteAgentPanelProps> = ({
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleSaveApiKey = () => {
-    const cleanKey = keyInput.trim();
-    setApiKey(cleanKey);
-    localStorage.setItem('gemini_api_key', cleanKey);
-    setShowKeyModal(false);
-  };
-
   // Quick prompt suggestions
   const suggestedQuestions = [
     'Does it comply with ESA space debris rules?',
@@ -224,8 +209,9 @@ export const SatelliteAgentPanel: React.FC<SatelliteAgentPanelProps> = ({
           <div>
             <div className="flex items-center space-x-1.5">
               <h3 className="text-xs font-semibold text-zinc-100">Mission & Telemetry Console</h3>
-              <span className={`text-[10px] bg-[#0d1b35] text-slate-400 border border-white/10 px-1.5 py-0.2 rounded font-mono`}>
-                {apiKey ? 'Gemini 2.5 Active' : 'Local Engine'}
+              <span className="text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 px-1.5 py-0.2 rounded font-mono flex items-center gap-1">
+                <Sparkles className="w-2.5 h-2.5 text-emerald-400" />
+                Gemini AI Online
               </span>
             </div>
             <p className="text-[10px] text-zinc-400">
@@ -235,21 +221,6 @@ export const SatelliteAgentPanel: React.FC<SatelliteAgentPanelProps> = ({
         </div>
 
         <div className="flex items-center space-x-1">
-          <button
-            onClick={() => {
-              setKeyInput(apiKey);
-              setShowKeyModal(true);
-            }}
-            className={`flex items-center space-x-1.5 text-xs transition-colors ${
-              apiKey
-                ? 'text-slate-200 bg-[#0d1b35] border border-white/10'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
-            }`}
-            title="Configure Google Gemini API Key (Optional)"
-          >
-            <Key className="w-3.5 h-3.5" />
-          </button>
-
           <button
             onClick={handleClearChat}
             className="p-1.5 text-zinc-400 hover:text-zinc-200 rounded hover:bg-zinc-800/80 transition-colors"
@@ -344,56 +315,6 @@ export const SatelliteAgentPanel: React.FC<SatelliteAgentPanelProps> = ({
           <Send className="w-3.5 h-3.5" />
         </button>
       </div>
-
-      {/* API Key Modal */}
-      {showKeyModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="panel-surface border border-white/12 rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
-            <div className="flex items-center space-x-2 text-slate-100">
-              <Key className="w-4 h-4 text-slate-300" />
-              <h3 className="font-semibold text-sm">Google Gemini API Key (Optional)</h3>
-            </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              The application includes a built-in aerospace expert database. If you wish to connect directly to the <b>Gemini 2.5 Flash</b> model for expanded reasoning, enter your API key below:
-            </p>
-
-            <input
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="AIzaSy..."
-              className="w-full bg-[#0a1628] border border-white/12 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-white/25 font-mono"
-            />
-
-            <div className="flex justify-end space-x-2 pt-2">
-              <button
-                onClick={() => setShowKeyModal(false)}
-                className="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/8"
-              >
-                Cancel
-              </button>
-              {apiKey && (
-                <button
-                  onClick={() => {
-                    setApiKey('');
-                    localStorage.removeItem('gemini_api_key');
-                    setShowKeyModal(false);
-                  }}
-                  className="px-3 py-1.5 rounded-lg text-xs text-red-400 hover:bg-red-950/40"
-                >
-                  Remove Key
-                </button>
-              )}
-              <button
-                onClick={handleSaveApiKey}
-                className="px-4 py-1.5 rounded-lg text-xs bg-slate-200 hover:bg-white text-slate-950 font-medium"
-              >
-                Save Key
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

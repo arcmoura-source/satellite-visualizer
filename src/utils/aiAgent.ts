@@ -10,6 +10,8 @@ export interface ChatMessage {
 }
 
 // Built-in intelligent aerospace specialist agent
+const ENV_GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+
 export async function querySatelliteAgent(
   question: string,
   satellite: SatelliteMetadata,
@@ -17,10 +19,12 @@ export async function querySatelliteAgent(
   history: ChatMessage[],
   apiKey?: string
 ): Promise<string> {
-  // If user provided a Gemini API Key, try using the live Gemini model
-  if (apiKey && apiKey.trim().length > 10) {
+  const activeKey = (apiKey || ENV_GEMINI_API_KEY).trim();
+
+  // If a Gemini API Key is available, use the live Gemini aerospace model
+  if (activeKey && activeKey.length > 10) {
     try {
-      const response = await callGeminiAPI(apiKey.trim(), question, satellite, telemetry, history);
+      const response = await callGeminiAPI(activeKey, question, satellite, telemetry, history);
       if (response) return response;
     } catch (err) {
       console.warn('Gemini API call failed, falling back to local expert system:', err);
@@ -78,7 +82,7 @@ Respond in concise, clear, technical, professional English or Portuguese if aske
     }
   ];
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
