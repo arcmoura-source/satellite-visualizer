@@ -29,7 +29,8 @@ import {
   Satellite,
   Orbit,
   X,
-  ShieldAlert
+  ShieldAlert,
+  Boxes
 } from 'lucide-react';
 
 interface TopBarProps {
@@ -111,19 +112,59 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [showCelesTrakModal, setShowCelesTrakModal] = useState(false);
+  const [showTypesMenu, setShowTypesMenu] = useState(false);
   const [showOrbitMenu, setShowOrbitMenu] = useState(false);
   const [showDebrisMenu, setShowDebrisMenu] = useState(false);
   const [syncedGroupName, setSyncedGroupName] = useState<string | null>(null);
 
   const categories = [
-    { key: 'all', label: 'All' },
-    { key: 'stations', label: CATEGORY_LABELS.stations },
-    { key: 'earth', label: CATEGORY_LABELS.earth },
-    { key: 'communications', label: CATEGORY_LABELS.communications },
-    { key: 'navigation', label: CATEGORY_LABELS.navigation },
-    { key: 'weather', label: CATEGORY_LABELS.weather },
-    { key: 'science', label: CATEGORY_LABELS.science }
+    {
+      key: 'all',
+      label: 'All Types',
+      desc: 'Complete orbital fleet across all disciplines & mission profiles',
+      badgeColor: 'bg-cyan-400/20 text-cyan-300 border-cyan-400/30'
+    },
+    {
+      key: 'stations',
+      label: CATEGORY_LABELS.stations,
+      desc: 'Crewed orbital laboratories & habitable space outposts (ISS, Tiangong)',
+      badgeColor: 'bg-rose-400/20 text-rose-300 border-rose-400/30'
+    },
+    {
+      key: 'earth',
+      label: CATEGORY_LABELS.earth,
+      desc: 'Multispectral remote sensing & land/ocean monitoring (Sentinel-2, Landsat)',
+      badgeColor: 'bg-emerald-400/20 text-emerald-300 border-emerald-400/30'
+    },
+    {
+      key: 'communications',
+      label: CATEGORY_LABELS.communications,
+      desc: 'Broadband mega-constellations & GEO telecom relays (Starlink, SES, Intelsat)',
+      badgeColor: 'bg-sky-400/20 text-sky-300 border-sky-400/30'
+    },
+    {
+      key: 'navigation',
+      label: CATEGORY_LABELS.navigation,
+      desc: 'Medium Earth Orbit global positioning systems (GPS, Galileo, GLONASS)',
+      badgeColor: 'bg-amber-400/20 text-amber-300 border-amber-400/30'
+    },
+    {
+      key: 'weather',
+      label: CATEGORY_LABELS.weather,
+      desc: 'Geostationary & polar meteorological observatories (GOES, Meteosat)',
+      badgeColor: 'bg-purple-400/20 text-purple-300 border-purple-400/30'
+    },
+    {
+      key: 'science',
+      label: CATEGORY_LABELS.science,
+      desc: 'Astrophysics, space telescopes & deep space observation (Hubble, JWST, Chandra)',
+      badgeColor: 'bg-indigo-400/20 text-indigo-300 border-indigo-400/30'
+    }
   ];
+
+  const activeCategoryLabel = selectedCategory === 'all'
+    ? 'All'
+    : (CATEGORY_LABELS[selectedCategory as keyof typeof CATEGORY_LABELS] || selectedCategory);
 
   // Count satellites per orbital regime
   const regimeCounts = useMemo(() => {
@@ -197,9 +238,21 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <>
+      {/* Click outside backdrop for dropdown menus */}
+      {(showTypesMenu || showOrbitMenu || showDebrisMenu) && (
+        <div
+          className="fixed inset-0 z-30 bg-transparent"
+          onClick={() => {
+            setShowTypesMenu(false);
+            setShowOrbitMenu(false);
+            setShowDebrisMenu(false);
+          }}
+        />
+      )}
+
       {/* ── Full-width horizontal top navigation bar ── */}
       <header
-        className="topbar-surface w-full flex items-center gap-0 shrink-0 z-20 relative"
+        className="topbar-surface w-full flex items-center justify-between gap-0 shrink-0 z-40 relative"
         style={{ height: '52px' }}
       >
         {/* Brand */}
@@ -226,38 +279,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
-        {/* Category tabs — scrollable, takes available space */}
-        <div className="flex items-center gap-0.5 px-3 h-full overflow-x-auto flex-1 min-w-0" style={{ scrollbarWidth: 'none' }}>
-          {categories.map((cat) => {
-            const count = cat.key === 'all'
-              ? filteredSatellites.length
-              : filteredSatellites.filter(s => s.category === cat.key).length;
-            const isActive = selectedCategory === cat.key;
-            return (
-              <button
-                key={cat.key}
-                onClick={() => onSelectCategory(cat.key)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[11px] font-medium transition-all whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'bg-white/10 text-white border border-white/12 shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
-                }`}
-              >
-                <span>{cat.label}</span>
-                <span className={`text-[10px] px-1.5 rounded font-mono ${
-                  isActive ? 'bg-white/15 text-zinc-200' : 'bg-white/5 text-zinc-400'
-                }`}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right controls */}
-        <div className="flex items-center gap-1.5 px-3 border-l border-white/8 h-full shrink-0">
+        {/* Center: Search & Core Filter Dropdowns (Types, Orbit, Debris) */}
+        <div className="flex items-center gap-2 px-3 h-full flex-1 min-w-0 overflow-x-auto" style={{ scrollbarWidth: 'none' }}>
           {/* Search */}
-          <div className="flex items-center gap-2 bg-white/5 border border-white/8 rounded-md px-2.5 py-1.5 w-36 lg:w-44">
+          <div className="flex items-center gap-2 bg-white/5 border border-white/8 rounded-md px-2.5 py-1.5 w-32 md:w-36 lg:w-44 shrink-0">
             <Search className="w-3 h-3 text-zinc-400 shrink-0" />
             <input
               type="text"
@@ -276,12 +301,213 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
           </div>
 
-          {/* ── Space Debris Assessment Filter Button ── */}
-          <div className="relative">
+          {/* ── 1. Types & Modality Filter Dropdown ── */}
+          <div className="relative shrink-0">
+            <button
+              onClick={() => {
+                setShowTypesMenu(prev => !prev);
+                setShowOrbitMenu(false);
+                setShowDebrisMenu(false);
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-all ${
+                selectedCategory !== 'all'
+                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
+                  : showTypesMenu
+                  ? 'bg-white/15 text-white border border-white/20'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/5 border border-transparent'
+              }`}
+              title="Filter satellites by mission type / modality"
+            >
+              <Boxes className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Types:</span>
+              <span className="sm:hidden">Type:</span>
+              <span className="font-mono text-[10px] bg-white/10 px-1.5 py-0.2 rounded text-zinc-200">
+                {activeCategoryLabel}
+              </span>
+            </button>
+
+            {/* Types Dropdown Menu */}
+            {showTypesMenu && (
+              <div className="absolute left-0 top-full mt-2 w-84 panel-surface rounded-xl p-3.5 shadow-2xl border border-white/12 z-50 animate-in fade-in zoom-in-95 space-y-3">
+                <div className="flex items-center justify-between border-b border-white/8 pb-2">
+                  <div className="flex items-center gap-1.5">
+                    <Boxes className="w-4 h-4 text-cyan-400" />
+                    <div>
+                      <span className="text-xs font-semibold text-zinc-100 block">Mission Types & Modality</span>
+                      <span className="text-[9.5px] text-zinc-400">Classify orbital targets by payload objective</span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      onSelectCategory('all');
+                      setShowTypesMenu(false);
+                    }}
+                    className="text-[10px] text-zinc-300 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/8 font-medium transition-colors"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                <div className="space-y-1 max-h-[60vh] overflow-y-auto">
+                  {categories.map((cat) => {
+                    const isSelected = selectedCategory === cat.key;
+                    const count = cat.key === 'all'
+                      ? satellites.length
+                      : satellites.filter(s => s.category === cat.key).length;
+                    return (
+                      <div
+                        key={cat.key}
+                        onClick={() => {
+                          onSelectCategory(cat.key);
+                          setShowTypesMenu(false);
+                        }}
+                        className={`p-2 rounded-lg cursor-pointer transition-all flex items-start justify-between gap-2.5 ${
+                          isSelected
+                            ? 'bg-white/10 border border-white/20 text-zinc-100 shadow-sm'
+                            : 'bg-white/2 border border-transparent text-zinc-400 hover:bg-white/5 opacity-80'
+                        }`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs font-semibold ${isSelected ? 'text-cyan-300' : 'text-zinc-200'}`}>
+                              {cat.label}
+                            </span>
+                            <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${cat.badgeColor}`}>
+                              {count}
+                            </span>
+                          </div>
+                          <div className="text-[9.5px] text-zinc-400 mt-0.5 leading-tight">{cat.desc}</div>
+                        </div>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-2 border-t border-white/8 flex items-center justify-between text-[10px] text-zinc-400">
+                  <span>Filtered: <b className="text-cyan-400 font-mono">{filteredSatellites.length}</b> satellites</span>
+                  <button
+                    onClick={() => setShowTypesMenu(false)}
+                    className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-zinc-200 font-medium transition-colors text-xs"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── 2. Orbit Regime Filter Button (LEO, MEO, GEO) ── */}
+          <div className="relative shrink-0">
+            <button
+              onClick={() => {
+                setShowOrbitMenu(prev => !prev);
+                setShowDebrisMenu(false);
+                setShowTypesMenu(false);
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-all ${
+                selectedRegimes.size < 4
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
+                  : showOrbitMenu
+                  ? 'bg-white/15 text-white border border-white/20'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/5 border border-transparent'
+              }`}
+              title="Filter satellites by orbital regime: LEO, MEO, GEO, HEO"
+            >
+              <Orbit className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden xl:inline">Orbit:</span>
+              <span className="font-mono text-[10px] bg-white/10 px-1.5 py-0.2 rounded text-zinc-200">
+                {selectedRegimes.size === 4
+                  ? 'All'
+                  : Array.from(selectedRegimes).join(', ')}
+              </span>
+            </button>
+
+            {/* Orbit Regime Dropdown Box */}
+            {showOrbitMenu && (
+              <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-80 panel-surface rounded-xl p-3.5 shadow-2xl border border-white/12 z-50 animate-in fade-in zoom-in-95 space-y-3">
+                <div className="flex items-center justify-between border-b border-white/8 pb-2">
+                  <div className="flex items-center gap-1.5">
+                    <Orbit className="w-4 h-4 text-emerald-400" />
+                    <span className="text-xs font-semibold text-zinc-100">Orbital Regime Filter</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[10px]">
+                    <button
+                      onClick={() => onSelectAllRegimes(true)}
+                      className="text-zinc-300 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/8 font-medium transition-colors"
+                    >
+                      Select All
+                    </button>
+                    <span className="text-zinc-600">•</span>
+                    <button
+                      onClick={() => onSelectAllRegimes(false)}
+                      className="text-zinc-300 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/8 font-medium transition-colors"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+
+                {/* Checkbox Options */}
+                <div className="space-y-1.5">
+                  {REGIMES_INFO.map(reg => {
+                    const isChecked = selectedRegimes.has(reg.key);
+                    const count = regimeCounts[reg.key] || 0;
+                    return (
+                      <div
+                        key={reg.key}
+                        onClick={() => onToggleRegime(reg.key)}
+                        className={`p-2.5 rounded-lg cursor-pointer transition-all flex items-start gap-2.5 ${
+                          isChecked
+                            ? 'bg-white/8 border border-white/12 text-zinc-100'
+                            : 'bg-white/2 border border-transparent text-zinc-400 hover:bg-white/5 opacity-70'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => {}}
+                          className="mt-0.5 accent-emerald-500 rounded cursor-pointer w-3.5 h-3.5"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-zinc-200">
+                              {reg.key} <span className="font-normal text-zinc-400">— {reg.name}</span>
+                            </span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-emerald-400 font-medium">
+                              {count}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-zinc-400 mt-0.5 flex items-center justify-between">
+                            <span className="truncate pr-2">{reg.desc}</span>
+                            <span className="font-mono text-zinc-400 shrink-0">{reg.altText}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-2 border-t border-white/8 flex items-center justify-between text-[10px] text-zinc-400">
+                  <span>Visible on 3D globe: <b className="text-emerald-400 font-mono">{filteredSatellites.length}</b></span>
+                  <button
+                    onClick={() => setShowOrbitMenu(false)}
+                    className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-zinc-200 font-medium transition-colors text-xs"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── 3. Space Debris Assessment Filter Button ── */}
+          <div className="relative shrink-0">
             <button
               onClick={() => {
                 setShowDebrisMenu(prev => !prev);
                 setShowOrbitMenu(false);
+                setShowTypesMenu(false);
               }}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-all ${
                 isDebrisFilterActive
@@ -308,7 +534,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
             {/* Debris Filter Dropdown Box */}
             {showDebrisMenu && (
-              <div className="absolute right-0 top-full mt-2 w-84 panel-surface rounded-xl p-3.5 shadow-2xl border border-white/12 z-50 animate-in fade-in zoom-in-95 space-y-3">
+              <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-84 panel-surface rounded-xl p-3.5 shadow-2xl border border-white/12 z-50 animate-in fade-in zoom-in-95 space-y-3">
                 <div className="flex items-center justify-between border-b border-white/8 pb-2">
                   <div className="flex items-center gap-1.5">
                     <ShieldAlert className="w-4 h-4 text-amber-400" />
@@ -445,109 +671,19 @@ export const TopBar: React.FC<TopBarProps> = ({
               </div>
             )}
           </div>
+        </div>
 
-          {/* ── Orbit Regime Filter Button (LEO, MEO, GEO) ── */}
-          <div className="relative">
-            <button
-              onClick={() => {
-                setShowOrbitMenu(prev => !prev);
-                setShowDebrisMenu(false);
-              }}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-all ${
-                selectedRegimes.size < 4
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
-                  : showOrbitMenu
-                  ? 'bg-white/15 text-white border border-white/20'
-                  : 'text-zinc-300 hover:text-white hover:bg-white/5 border border-transparent'
-              }`}
-              title="Filter satellites by orbital regime: LEO, MEO, GEO, HEO"
-            >
-              <Orbit className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden xl:inline">Orbit:</span>
-              <span className="font-mono text-[10px] bg-white/10 px-1.5 py-0.2 rounded text-zinc-200">
-                {selectedRegimes.size === 4
-                  ? 'All'
-                  : Array.from(selectedRegimes).join(', ')}
-              </span>
-            </button>
-
-            {/* Orbit Regime Dropdown Box */}
-            {showOrbitMenu && (
-              <div className="absolute right-0 top-full mt-2 w-80 panel-surface rounded-xl p-3.5 shadow-2xl border border-white/12 z-50 animate-in fade-in zoom-in-95 space-y-3">
-                <div className="flex items-center justify-between border-b border-white/8 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <Orbit className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-semibold text-zinc-100">Orbital Regime Filter</span>
-                  </div>
-                  <div className="flex items-center gap-1 text-[10px]">
-                    <button
-                      onClick={() => onSelectAllRegimes(true)}
-                      className="text-zinc-300 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/8 font-medium transition-colors"
-                    >
-                      Select All
-                    </button>
-                    <span className="text-zinc-600">•</span>
-                    <button
-                      onClick={() => onSelectAllRegimes(false)}
-                      className="text-zinc-300 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/8 font-medium transition-colors"
-                    >
-                      Reset
-                    </button>
-                  </div>
-                </div>
-
-                {/* Checkbox Options */}
-                <div className="space-y-1.5">
-                  {REGIMES_INFO.map(reg => {
-                    const isChecked = selectedRegimes.has(reg.key);
-                    const count = regimeCounts[reg.key] || 0;
-                    return (
-                      <div
-                        key={reg.key}
-                        onClick={() => onToggleRegime(reg.key)}
-                        className={`p-2.5 rounded-lg cursor-pointer transition-all flex items-start gap-2.5 ${
-                          isChecked
-                            ? 'bg-white/8 border border-white/12 text-zinc-100'
-                            : 'bg-white/2 border border-transparent text-zinc-400 hover:bg-white/5 opacity-70'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => {}}
-                          className="mt-0.5 accent-emerald-500 rounded cursor-pointer w-3.5 h-3.5"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-zinc-200">
-                              {reg.key} <span className="font-normal text-zinc-400">— {reg.name}</span>
-                            </span>
-                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-emerald-400 font-medium">
-                              {count}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-zinc-400 mt-0.5 flex items-center justify-between">
-                            <span className="truncate pr-2">{reg.desc}</span>
-                            <span className="font-mono text-zinc-400 shrink-0">{reg.altText}</span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="pt-2 border-t border-white/8 flex items-center justify-between text-[10px] text-zinc-400">
-                  <span>Visible on 3D globe: <b className="text-emerald-400 font-mono">{filteredSatellites.length}</b></span>
-                  <button
-                    onClick={() => setShowOrbitMenu(false)}
-                    className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-zinc-200 font-medium transition-colors text-xs"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+        {/* Right controls */}
+        <div className="flex items-center gap-1.5 px-3 border-l border-white/8 h-full shrink-0">
+          {/* Live CelesTrak Import Button */}
+          <button
+            onClick={() => setShowCelesTrakModal(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] text-zinc-300 hover:text-white hover:bg-white/5 transition-colors"
+            title="Import live TLE constellation from CelesTrak"
+          >
+            <Radio className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden xl:inline">Live Fleet</span>
+          </button>
 
           {/* Catalog */}
           <button
