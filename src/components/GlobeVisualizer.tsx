@@ -26,6 +26,8 @@ interface HoverInfo {
   telemetry: SatelliteLiveTelemetry | null;
   x: number;
   y: number;
+  containerWidth: number;
+  containerHeight: number;
 }
 
 // Shared geometries and materials (reused across all satellites for maximum WebGL throughput)
@@ -460,6 +462,7 @@ export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
         mouseMovePending = true;
         requestAnimationFrame(() => {
           mouseMovePending = false;
+          const rect = mount.getBoundingClientRect();
           const intersects = getHitObjects(lastClientX, lastClientY);
           if (intersects.length > 0) {
             const hit = intersects[0].object;
@@ -471,8 +474,10 @@ export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
             setHoverInfo({
               satellite: sat,
               telemetry,
-              x: lastClientX,
-              y: lastClientY
+              x: lastClientX - rect.left,
+              y: lastClientY - rect.top,
+              containerWidth: rect.width,
+              containerHeight: rect.height
             });
           } else {
             hoveredSatIdRef.current = null;
@@ -636,15 +641,43 @@ export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
         </div>
       </div>
 
-      {/* Hover Tooltip Card */}
+      {/* Hover Tooltip Card — strictly constrained within the 3D globe panel */}
       {hoverInfo && (() => {
         const assessment = assessDebrisCompliance(hoverInfo.satellite, hoverInfo.telemetry?.altitudeKm);
+        const cardWidth = 270;
+        const halfWidth = cardWidth / 2;
+
+        // Horizontally clamp so card is never cut off on the left or right of the globe viewport
+        const clampedX = Math.max(
+          halfWidth + 12,
+          Math.min(hoverInfo.containerWidth - halfWidth - 12, hoverInfo.x)
+        );
+
+        // If satellite is near the top of the globe panel (< 185px from top boundary),
+        // display the card BELOW the cursor so it NEVER goes into or under the header!
+        // Otherwise display it ABOVE the cursor.
+        const isNearTop = hoverInfo.y < 185;
+        let topPos: number;
+        let transformClass: string;
+
+        if (isNearTop) {
+          topPos = Math.max(12, Math.min(hoverInfo.containerHeight - 190, hoverInfo.y + 18));
+          transformClass = '-translate-x-1/2';
+        } else {
+          topPos = Math.max(12, hoverInfo.y - 14);
+          transformClass = '-translate-x-1/2 -translate-y-full';
+        }
+
         return (
           <div
-            className="fixed pointer-events-none z-50 transform -translate-x-1/2 -translate-y-full mb-3"
-            style={{ left: hoverInfo.x, top: hoverInfo.y - 12 }}
+            className={`absolute pointer-events-none z-30 transform ${transformClass} transition-opacity duration-100`}
+            style={{
+              left: `${clampedX}px`,
+              top: `${topPos}px`,
+              width: `${cardWidth}px`
+            }}
           >
-            <div className="panel-surface px-3.5 py-2.5 rounded-lg border border-white/10 shadow-xl min-w-[220px] max-w-[320px] animate-in fade-in zoom-in-95 duration-100">
+            <div className="panel-surface px-3.5 py-2.5 rounded-lg border border-white/12 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100">
               <div className="flex items-center justify-between space-x-2">
                 <span className="font-semibold text-xs text-zinc-100 truncate">{hoverInfo.satellite.name}</span>
                 <span
