@@ -28,6 +28,43 @@ interface HoverInfo {
   y: number;
 }
 
+// Shared geometries and materials (reused across all satellites for maximum WebGL throughput)
+const sharedCoreGeo = new THREE.SphereGeometry(0.055, 8, 8);
+const sharedHitGeo = new THREE.SphereGeometry(0.65, 8, 8);
+const sharedRingGeo = new THREE.RingGeometry(0.22, 0.26, 24);
+const sharedHitMat = new THREE.MeshBasicMaterial({ visible: false });
+const sharedActiveCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#3a8c6e') });
+const sharedDecomCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#f43f5e') });
+
+// Cached CanvasTextures
+const pointTextureCache = new Map<string, THREE.CanvasTexture>();
+
+function getPointTexture(colorHex: string): THREE.CanvasTexture {
+  if (pointTextureCache.has(colorHex)) {
+    return pointTextureCache.get(colorHex)!;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 26);
+  gradient.addColorStop(0, colorHex + 'cc');
+  gradient.addColorStop(0.45, colorHex + '88');
+  gradient.addColorStop(0.8, colorHex + '22');
+  gradient.addColorStop(1.0, 'transparent');
+
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(32, 32, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  pointTextureCache.set(colorHex, texture);
+  return texture;
+}
+
 export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
   satellites,
   selectedSatellite,
@@ -73,49 +110,20 @@ export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
   // Track hover satellite id
   const hoveredSatIdRef = useRef<string | null>(null);
 
-  // Helper to create a softer, less glaring point dot texture
-  const createPointTexture = (colorHex: string) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 64;
-    const ctx = canvas.getContext('2d')!;
-
-    // Soft glow — no harsh white center
-    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 26);
-    gradient.addColorStop(0, colorHex + 'cc');     // semi-opaque core in color
-    gradient.addColorStop(0.45, colorHex + '88');  // mid falloff
-    gradient.addColorStop(0.8, colorHex + '22');   // soft edge
-    gradient.addColorStop(1.0, 'transparent');
-
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(32, 32, 26, 0, Math.PI * 2);
-    ctx.fill();
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.needsUpdate = true;
-    return texture;
-  };
-
   // Helper to build a clean, minimalist point marker for each satellite
   const createSatelliteMesh = (sat: SatelliteMetadata) => {
     const group = new THREE.Group();
     const statusUpper = (sat.status || '').toUpperCase();
     const isDecom = statusUpper.includes('DECOMMISSION') || statusUpper.includes('DEFUNCT');
-    // Active satellites: muted radar green; Decommissioned/Debris: distinct warning rose
     const colorHex = !isDecom ? '#3a8c6e' : '#f43f5e';
 
-    // 1. Small solid core dot
-    const coreGeo = new THREE.SphereGeometry(0.055, 12, 12);
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(colorHex)
-    });
-    const corePoint = new THREE.Mesh(coreGeo, coreMat);
+    // 1. Core point dot (uses shared geometry and material)
+    const corePoint = new THREE.Mesh(sharedCoreGeo, !isDecom ? sharedActiveCoreMat : sharedDecomCoreMat);
     group.add(corePoint);
 
-    // 2. Soft glow sprite — smaller than before
+    // 2. Soft glow sprite (uses cached texture)
     const spriteMat = new THREE.SpriteMaterial({
-      map: createPointTexture(colorHex),
+      map: getPointTexture(colorHex),
       transparent: true,
       depthWrite: false
     });
@@ -123,24 +131,19 @@ export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
     halo.scale.set(0.52, 0.52, 1.0);
     group.add(halo);
 
-    // 3. Technical reticle target ring (clean thin white circle on select)
-    const ringGeo = new THREE.RingGeometry(0.22, 0.26, 32);
+    // 3. Technical reticle target ring
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0
     });
-    const reticleRing = new THREE.Mesh(ringGeo, ringMat);
+    const reticleRing = new THREE.Mesh(sharedRingGeo, ringMat);
     reticleRing.name = 'reticleRing';
     group.add(reticleRing);
 
     // 4. Invisible hit sphere for smooth interaction
-    const hitGeo = new THREE.SphereGeometry(0.65, 12, 12);
-    const hitMat = new THREE.MeshBasicMaterial({
-      visible: false
-    });
-    const hitSphere = new THREE.Mesh(hitGeo, hitMat);
+    const hitSphere = new THREE.Mesh(sharedHitGeo, sharedHitMat);
     hitSphere.userData = { satelliteId: sat.id, satellite: sat };
     group.add(hitSphere);
 
@@ -444,25 +447,39 @@ export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
       return raycaster.intersectObjects(hitSpheres, false);
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const intersects = getHitObjects(e.clientX, e.clientY);
-      if (intersects.length > 0) {
-        const hit = intersects[0].object;
-        const sat = hit.userData.satellite as SatelliteMetadata;
-        hoveredSatIdRef.current = sat.id;
-        mount.style.cursor = 'pointer';
+    // Throttled mouse move raycasting to prevent frame drops
+    let mouseMovePending = false;
+    let lastClientX = 0;
+    let lastClientY = 0;
 
-        const telemetry = computeSatelliteTelemetry(sat, simTimeRef.current);
-        setHoverInfo({
-          satellite: sat,
-          telemetry,
-          x: e.clientX,
-          y: e.clientY
+    const handleMouseMove = (e: MouseEvent) => {
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+
+      if (!mouseMovePending) {
+        mouseMovePending = true;
+        requestAnimationFrame(() => {
+          mouseMovePending = false;
+          const intersects = getHitObjects(lastClientX, lastClientY);
+          if (intersects.length > 0) {
+            const hit = intersects[0].object;
+            const sat = hit.userData.satellite as SatelliteMetadata;
+            hoveredSatIdRef.current = sat.id;
+            mount.style.cursor = 'pointer';
+
+            const telemetry = computeSatelliteTelemetry(sat, simTimeRef.current);
+            setHoverInfo({
+              satellite: sat,
+              telemetry,
+              x: lastClientX,
+              y: lastClientY
+            });
+          } else {
+            hoveredSatIdRef.current = null;
+            mount.style.cursor = 'default';
+            setHoverInfo(null);
+          }
         });
-      } else {
-        hoveredSatIdRef.current = null;
-        mount.style.cursor = 'default';
-        setHoverInfo(null);
       }
     };
 
@@ -479,9 +496,12 @@ export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
 
     // Animation Render Loop
     let animationFrameId: number;
+    let lastTelemetryDispatchTime = 0;
+    let frameCount = 0;
 
     const animate = (time: number) => {
       animationFrameId = requestAnimationFrame(animate);
+      frameCount++;
 
       const deltaSeconds = (time - lastFrameTimeRef.current) / 1000;
       lastFrameTimeRef.current = time;
@@ -497,42 +517,70 @@ export const GlobeVisualizer: React.FC<GlobeVisualizerProps> = ({
         cloudsMeshRef.current.rotation.y += 0.00018;
       }
 
-      // Update positions of all satellites
+      const selectedId = selectedSatelliteRef.current?.id;
+      const hoveredId = hoveredSatIdRef.current;
       let currentSelectedTelemetry: SatelliteLiveTelemetry | null = null;
 
-      satellitesRef.current.forEach(sat => {
+      // 1. Always update selected satellite every frame for ultra-responsive reticle/interaction
+      if (selectedSatelliteRef.current) {
+        const sat = selectedSatelliteRef.current;
         const satObj = satMeshesRef.current.get(sat.id);
-        if (!satObj) return;
-
-        const telemetry = computeSatelliteTelemetry(sat, simTimeRef.current);
-        if (telemetry) {
-          satObj.group.position.copy(telemetry.position3D);
-
-          // Orient satellite to face trajectory or Earth
-          satObj.group.lookAt(0, 0, 0);
-
-          // Pulse or highlight if selected or hovered
-          const isSelected = selectedSatelliteRef.current?.id === sat.id;
-          const isHovered = hoveredSatIdRef.current === sat.id;
-
-          if (isSelected) {
+        if (satObj) {
+          const telemetry = computeSatelliteTelemetry(sat, simTimeRef.current);
+          if (telemetry) {
             currentSelectedTelemetry = telemetry;
+            satObj.group.position.copy(telemetry.position3D);
+            satObj.group.lookAt(0, 0, 0);
             satObj.halo.scale.set(2.4, 2.4, 1.0);
             (satObj.reticleRing.material as THREE.MeshBasicMaterial).opacity = 0.85 + Math.sin(time * 0.006) * 0.15;
             satObj.reticleRing.rotation.z += 0.02;
             if (cameraRef.current) satObj.reticleRing.lookAt(cameraRef.current.position);
-          } else if (isHovered) {
+          }
+        }
+      }
+
+      // 2. Update hovered satellite if different from selected
+      if (hoveredId && hoveredId !== selectedId) {
+        const satObj = satMeshesRef.current.get(hoveredId);
+        const sat = satellitesRef.current.find(s => s.id === hoveredId);
+        if (satObj && sat) {
+          const telemetry = computeSatelliteTelemetry(sat, simTimeRef.current);
+          if (telemetry) {
+            satObj.group.position.copy(telemetry.position3D);
+            satObj.group.lookAt(0, 0, 0);
             satObj.halo.scale.set(1.9, 1.9, 1.0);
             (satObj.reticleRing.material as THREE.MeshBasicMaterial).opacity = 0.5;
             if (cameraRef.current) satObj.reticleRing.lookAt(cameraRef.current.position);
-          } else {
-            satObj.halo.scale.set(1.3, 1.3, 1.0);
-            (satObj.reticleRing.material as THREE.MeshBasicMaterial).opacity = 0;
           }
         }
-      });
+      }
 
-      if (onTelemetryUpdate && currentSelectedTelemetry) {
+      // 3. Update all background satellites with staggered distribution when fleet is large
+      const allSats = satellitesRef.current;
+      const totalSats = allSats.length;
+      const stagger = totalSats > 30;
+      const bucket = frameCount % 2;
+
+      for (let i = 0; i < totalSats; i++) {
+        const sat = allSats[i];
+        if (sat.id === selectedId || sat.id === hoveredId) continue;
+        if (stagger && (i % 2 !== bucket)) continue;
+
+        const satObj = satMeshesRef.current.get(sat.id);
+        if (!satObj) continue;
+
+        const telemetry = computeSatelliteTelemetry(sat, simTimeRef.current);
+        if (telemetry) {
+          satObj.group.position.copy(telemetry.position3D);
+          satObj.group.lookAt(0, 0, 0);
+          satObj.halo.scale.set(1.3, 1.3, 1.0);
+          (satObj.reticleRing.material as THREE.MeshBasicMaterial).opacity = 0;
+        }
+      }
+
+      // 4. Throttle React state telemetry update to 2 Hz (every 500ms) to eliminate 60 FPS re-render thrashing
+      if (onTelemetryUpdate && currentSelectedTelemetry && (time - lastTelemetryDispatchTime > 500)) {
+        lastTelemetryDispatchTime = time;
         onTelemetryUpdate(currentSelectedTelemetry);
       }
 

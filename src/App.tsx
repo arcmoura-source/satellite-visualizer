@@ -124,6 +124,7 @@ export function App() {
 
   const handleLoadCelesTrakGroup = useCallback(async (group: CelesTrakGroup) => {
     setIsLoadingCelesTrak(true);
+    setLoadingGroupName(group.name);
     try {
       const fetched = await fetchCelesTrakTLEs(group.groupKey, group.category, 75);
       if (fetched.length > 0) {
@@ -144,18 +145,19 @@ export function App() {
       console.error('Error fetching CelesTrak satellites:', err);
     } finally {
       setIsLoadingCelesTrak(false);
+      setLoadingGroupName(null);
     }
   }, []);
 
-  // Auto-load all CelesTrak groups on startup
+  // Lightweight background sync for active live space stations & visual targets on startup
   useEffect(() => {
-    const loadAllGroups = async () => {
-      for (const group of CELESTRAK_GROUPS) {
-        setLoadingGroupName(group.name);
-        setIsLoadingCelesTrak(true);
-        try {
-          const fetched = await fetchCelesTrakTLEs(group.groupKey, group.category, 500);
-          if (fetched.length > 0) {
+    let isMounted = true;
+    const loadStartupFleet = async () => {
+      try {
+        const startupGroup = CELESTRAK_GROUPS.find(g => g.id === 'stations');
+        if (startupGroup) {
+          const fetched = await fetchCelesTrakTLEs(startupGroup.groupKey, startupGroup.category, 25);
+          if (isMounted && fetched.length > 0) {
             setSatellites(prev => {
               const map = new Map<number, SatelliteMetadata>();
               prev.forEach(s => map.set(s.noradId, s));
@@ -163,15 +165,13 @@ export function App() {
               return Array.from(map.values());
             });
           }
-        } catch (err) {
-          console.error(`Error auto-loading group ${group.name}:`, err);
         }
+      } catch (err) {
+        console.warn('Initial fleet background sync completed with fallback:', err);
       }
-      setIsLoadingCelesTrak(false);
-      setLoadingGroupName(null);
     };
-    loadAllGroups();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadStartupFleet();
+    return () => { isMounted = false; };
   }, []);
 
   return (
