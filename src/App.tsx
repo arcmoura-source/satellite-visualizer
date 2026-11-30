@@ -10,6 +10,7 @@ import {
   type DebrisComplianceLevel
 } from './utils/debrisCompliance';
 import { fetchCelesTrakTLEs, CELESTRAK_GROUPS, type CelesTrakGroup } from './utils/celestrak';
+import { type OperatorKey, matchesOperator } from './utils/operators';
 import { GlobeVisualizer } from './components/GlobeVisualizer';
 import { SatelliteInfoPanel } from './components/SatelliteInfoPanel';
 import { SatelliteAgentPanel } from './components/SatelliteAgentPanel';
@@ -43,6 +44,7 @@ export function App() {
 
   // Filtering & search
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedOperator, setSelectedOperator] = useState<OperatorKey>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const filteredSatellites = useMemo(() => {
@@ -50,6 +52,7 @@ export function App() {
       const regime = getSatelliteOrbitRegime(sat);
       const matchesRegime = selectedRegimes.has(regime);
       const matchesCategory = selectedCategory === 'all' || sat.category === selectedCategory;
+      const matchesOp = matchesOperator(sat, selectedOperator);
 
       const isDecom = (sat.status || '').toUpperCase().includes('DECOMMISSION') || (sat.status || '').toUpperCase().includes('DEFUNCT');
       const matchesStatus =
@@ -69,9 +72,9 @@ export function App() {
         sat.country.toLowerCase().includes(searchQuery.toLowerCase()) ||
         sat.noradId.toString().includes(searchQuery.trim());
 
-      return matchesRegime && matchesCategory && matchesStatus && matchesCompliance && matchesSearch;
+      return matchesRegime && matchesCategory && matchesOp && matchesStatus && matchesCompliance && matchesSearch;
     });
-  }, [satellites, selectedRegimes, selectedCategory, selectedStatusFilter, selectedComplianceFilter, searchQuery]);
+  }, [satellites, selectedRegimes, selectedCategory, selectedOperator, selectedStatusFilter, selectedComplianceFilter, searchQuery]);
 
   const handleToggleRegime = useCallback((regime: OrbitRegime) => {
     setSelectedRegimes(prev => {
@@ -180,6 +183,8 @@ export function App() {
         onSelectSatellite={handleSelectSatellite}
         selectedCategory={selectedCategory}
         onSelectCategory={handleSelectCategory}
+        selectedOperator={selectedOperator}
+        onChangeOperator={setSelectedOperator}
         selectedRegimes={selectedRegimes}
         onToggleRegime={handleToggleRegime}
         onSelectAllRegimes={handleSelectAllRegimes}

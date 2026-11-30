@@ -30,8 +30,14 @@ import {
   Orbit,
   X,
   ShieldAlert,
-  Boxes
+  Boxes,
+  Building2
 } from 'lucide-react';
+import {
+  type OperatorKey,
+  MAJOR_OPERATORS,
+  matchesOperator
+} from '../utils/operators';
 
 interface TopBarProps {
   satellites: SatelliteMetadata[];
@@ -39,6 +45,8 @@ interface TopBarProps {
   onSelectSatellite: (sat: SatelliteMetadata) => void;
   selectedCategory: string;
   onSelectCategory: (category: string) => void;
+  selectedOperator: OperatorKey;
+  onChangeOperator: (operator: OperatorKey) => void;
   selectedRegimes: Set<OrbitRegime>;
   onToggleRegime: (regime: OrbitRegime) => void;
   onSelectAllRegimes: (selectAll: boolean) => void;
@@ -92,6 +100,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onSelectSatellite,
   selectedCategory,
   onSelectCategory,
+  selectedOperator,
+  onChangeOperator,
   selectedRegimes,
   onToggleRegime,
   onSelectAllRegimes,
@@ -113,9 +123,14 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [showCelesTrakModal, setShowCelesTrakModal] = useState(false);
   const [showTypesMenu, setShowTypesMenu] = useState(false);
+  const [showOperatorMenu, setShowOperatorMenu] = useState(false);
   const [showOrbitMenu, setShowOrbitMenu] = useState(false);
   const [showDebrisMenu, setShowDebrisMenu] = useState(false);
   const [syncedGroupName, setSyncedGroupName] = useState<string | null>(null);
+
+  const activeOperatorInfo = useMemo(() => {
+    return MAJOR_OPERATORS.find(op => op.key === selectedOperator) || MAJOR_OPERATORS[0];
+  }, [selectedOperator]);
 
   const categories = [
     {
@@ -218,15 +233,17 @@ export const TopBar: React.FC<TopBarProps> = ({
         selectedComplianceFilter === 'all' ||
         debris.complianceLevel === selectedComplianceFilter;
 
+      const matchesOp = matchesOperator(sat, selectedOperator);
+
       const matchesSearch =
         sat.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         sat.manufacturer.toLowerCase().includes(searchQuery.toLowerCase()) ||
         sat.country.toLowerCase().includes(searchQuery.toLowerCase()) ||
         sat.noradId.toString().includes(searchQuery);
 
-      return matchesRegime && matchesCategory && matchesStatus && matchesCompliance && matchesSearch;
+      return matchesRegime && matchesCategory && matchesOp && matchesStatus && matchesCompliance && matchesSearch;
     });
-  }, [satellites, selectedRegimes, selectedCategory, selectedStatusFilter, selectedComplianceFilter, searchQuery]);
+  }, [satellites, selectedRegimes, selectedCategory, selectedOperator, selectedStatusFilter, selectedComplianceFilter, searchQuery]);
 
   const handleSyncGroup = async (group: CelesTrakGroup) => {
     await onLoadCelesTrakGroup(group);
@@ -239,11 +256,12 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <>
       {/* Click outside backdrop for dropdown menus */}
-      {(showTypesMenu || showOrbitMenu || showDebrisMenu) && (
+      {(showTypesMenu || showOperatorMenu || showOrbitMenu || showDebrisMenu) && (
         <div
           className="fixed inset-0 z-30 bg-transparent"
           onClick={() => {
             setShowTypesMenu(false);
+            setShowOperatorMenu(false);
             setShowOrbitMenu(false);
             setShowDebrisMenu(false);
           }}
@@ -306,6 +324,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               onClick={() => {
                 setShowTypesMenu(prev => !prev);
+                setShowOperatorMenu(false);
                 setShowOrbitMenu(false);
                 setShowDebrisMenu(false);
               }}
@@ -397,13 +416,114 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
           </div>
 
-          {/* ── 2. Orbit Regime Filter Button (LEO, MEO, GEO) ── */}
+          {/* ── 2. Space Agency & Operator Filter Dropdown ── */}
+          <div className="relative shrink-0">
+            <button
+              onClick={() => {
+                setShowOperatorMenu(prev => !prev);
+                setShowTypesMenu(false);
+                setShowOrbitMenu(false);
+                setShowDebrisMenu(false);
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-all ${
+                selectedOperator !== 'all'
+                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 shadow-sm'
+                  : showOperatorMenu
+                  ? 'bg-white/15 text-white border border-white/20'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/5 border border-transparent'
+              }`}
+              title="Filter satellites by space agency or commercial operator (SpaceX, NASA, ESA, Roscosmos, CNSA...)"
+            >
+              <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="hidden sm:inline">Operator:</span>
+              <span className="sm:hidden">Op:</span>
+              <span className="font-mono text-[10px] bg-white/10 px-1.5 py-0.2 rounded text-zinc-200">
+                {activeOperatorInfo.shortLabel}
+              </span>
+            </button>
+
+            {/* Operator Dropdown Menu */}
+            {showOperatorMenu && (
+              <div className="absolute left-0 top-full mt-2 w-84 md:w-92 panel-surface rounded-xl p-3.5 shadow-2xl border border-white/12 z-50 animate-in fade-in zoom-in-95 space-y-3">
+                <div className="flex items-center justify-between border-b border-white/8 pb-2">
+                  <div className="flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4 text-indigo-400" />
+                    <div>
+                      <span className="text-xs font-semibold text-zinc-100 block">Space Agencies & Operators</span>
+                      <span className="text-[9.5px] text-zinc-400">Civil agencies, defense forces & commercial fleets</span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      onChangeOperator('all');
+                      setShowOperatorMenu(false);
+                    }}
+                    className="text-[10px] text-zinc-300 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/8 font-medium transition-colors"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                <div className="space-y-1 max-h-[60vh] overflow-y-auto">
+                  {MAJOR_OPERATORS.map((op) => {
+                    const isSelected = selectedOperator === op.key;
+                    const count = op.key === 'all'
+                      ? satellites.length
+                      : satellites.filter(s => matchesOperator(s, op.key)).length;
+                    return (
+                      <div
+                        key={op.key}
+                        onClick={() => {
+                          onChangeOperator(op.key);
+                          setShowOperatorMenu(false);
+                        }}
+                        className={`p-2 rounded-lg cursor-pointer transition-all flex items-start justify-between gap-2.5 ${
+                          isSelected
+                            ? 'bg-white/10 border border-white/20 text-zinc-100 shadow-sm'
+                            : 'bg-white/2 border border-transparent text-zinc-400 hover:bg-white/5 opacity-80'
+                        }`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs font-semibold ${isSelected ? 'text-indigo-300' : 'text-zinc-200'}`}>
+                              {op.label}
+                            </span>
+                            <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${op.badgeColor}`}>
+                              {count}
+                            </span>
+                          </div>
+                          <div className="text-[9.5px] text-zinc-400 mt-0.5 leading-tight">{op.desc}</div>
+                          <div className="text-[9px] text-zinc-400/80 mt-0.5 truncate font-mono">
+                            Notable: {op.notableCrafts}
+                          </div>
+                        </div>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-indigo-400 shrink-0 mt-0.5" />}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-2 border-t border-white/8 flex items-center justify-between text-[10px] text-zinc-400">
+                  <span>Filtered: <b className="text-indigo-400 font-mono">{filteredSatellites.length}</b> satellites</span>
+                  <button
+                    onClick={() => setShowOperatorMenu(false)}
+                    className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/15 text-zinc-200 font-medium transition-colors text-xs"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── 3. Orbit Regime Filter Button (LEO, MEO, GEO) ── */}
           <div className="relative shrink-0">
             <button
               onClick={() => {
                 setShowOrbitMenu(prev => !prev);
                 setShowDebrisMenu(false);
                 setShowTypesMenu(false);
+                setShowOperatorMenu(false);
               }}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-all ${
                 selectedRegimes.size < 4
@@ -501,13 +621,14 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
           </div>
 
-          {/* ── 3. Space Debris Assessment Filter Button ── */}
+          {/* ── 4. Space Debris Assessment Filter Button ── */}
           <div className="relative shrink-0">
             <button
               onClick={() => {
                 setShowDebrisMenu(prev => !prev);
                 setShowOrbitMenu(false);
                 setShowTypesMenu(false);
+                setShowOperatorMenu(false);
               }}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-all ${
                 isDebrisFilterActive
