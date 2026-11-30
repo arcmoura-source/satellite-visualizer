@@ -56,3 +56,8 @@ __pycache__/
 .venv/
 venv/
 scratch/
+
+# Firebase
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
