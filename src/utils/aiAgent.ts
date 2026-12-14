@@ -9,34 +9,38 @@ export interface ChatMessage {
   timestamp: string;
 }
 
-// Built-in intelligent aerospace specialist agent
-const ENV_GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+// Serverless API endpoint hosted on Vercel (GEMINI_API_KEY stays strictly server-side as a Vercel Secret)
+const VERCEL_API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://sat-radar.vercel.app').replace(/\/+$/, '');
 
+function getChatEndpoint(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host.endsWith('.vercel.app')) {
+      return '/api/chat';
+    }
+  }
+  return `${VERCEL_API_BASE}/api/chat`;
+}
+
+// Built-in intelligent aerospace specialist agent
 export async function querySatelliteAgent(
   question: string,
   satellite: SatelliteMetadata,
   telemetry: SatelliteLiveTelemetry | null,
-  history: ChatMessage[],
-  apiKey?: string
+  history: ChatMessage[]
 ): Promise<string> {
-  const activeKey = (apiKey || ENV_GEMINI_API_KEY).trim();
-
-  // If a Gemini API Key is available, use the live Gemini aerospace model
-  if (activeKey && activeKey.length > 10) {
-    try {
-      const response = await callGeminiAPI(activeKey, question, satellite, telemetry, history);
-      if (response) return response;
-    } catch (err) {
-      console.warn('Gemini API call failed, falling back to local expert system:', err);
-    }
+  try {
+    const response = await callServerlessAI(question, satellite, telemetry, history);
+    if (response) return response;
+  } catch (err) {
+    console.warn('Serverless AI API call failed, falling back to local expert system:', err);
   }
 
   // High-fidelity knowledge retrieval & conversational response generator
   return generateSpecialistAnswer(question, satellite, telemetry);
 }
 
-async function callGeminiAPI(
-  apiKey: string,
+async function callServerlessAI(
   question: string,
   sat: SatelliteMetadata,
   telemetry: SatelliteLiveTelemetry | null,
@@ -82,23 +86,21 @@ Respond in concise, clear, technical, professional English or Portuguese if aske
     }
   ];
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`, {
+  const res = await fetch(getChatEndpoint(), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      systemPrompt,
       contents,
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      generationConfig: { temperature: 0.7, maxOutputTokens: 1000 }
-    })
+    }),
   });
 
   if (!res.ok) {
-    throw new Error(`Gemini API error status: ${res.status}`);
+    throw new Error(`AI API error status: ${res.status}`);
   }
 
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  return text || null;
+  return data?.text || null;
 }
 
 function generateSpecialistAnswer(
