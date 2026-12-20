@@ -7,7 +7,20 @@
 
 An interactive real-time 3D Earth satellite tracker and aerospace mission console powered by SGP4 orbital propagation, Three.js, and an onboard AI telemetry specialist. SAT RADAR simulates true physical orbital scaling across Low Earth Orbit (LEO), Medium Earth Orbit (MEO), Geostationary Orbit (GEO), and Highly Elliptical Orbit (HEO), with real-time NORAD Two-Line Element (TLE) synchronization and an integrated ESA Zero Debris compliance engine.
 
-🔗 **Live Deployment:** [https://sat-radar.web.app](https://sat-radar.web.app) (also accessible via [https://sat-radar.firebaseapp.com](https://sat-radar.firebaseapp.com))
+🔗 **Live Deployment:** [https://sat-radar.web.app](https://sat-radar.web.app) (also hosted on [https://sat-radar.vercel.app](https://sat-radar.vercel.app))
+
+---
+
+## 📸 Screenshots
+
+### Real-Time 3D Globe, ISS Telemetry & Mission Console
+![SAT RADAR Overview](docs/screenshots/overview.png)
+
+### Multi-Regime Orbital Trajectories (LEO, MEO, GEO, HEO)
+![Orbital Trajectories Overview](docs/screenshots/orbits-all.png)
+
+### ESA Space Debris Compliance & Live Gemini AI Console
+![Space Debris Assessment & Gemini AI](docs/screenshots/debris-ai-console.png)
 
 ---
 
@@ -74,8 +87,8 @@ flowchart LR
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/<your-username>/sat-radar.git
-   cd sat-radar
+   git clone https://github.com/arcmoura-source/satellite-visualizer.git
+   cd satellite-visualizer
    ```
 
 2. **Install dependencies:**
